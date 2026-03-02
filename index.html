@@ -1,1 +1,230 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fish | @silkfish</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #001e2b;
+            overflow: hidden;
+            cursor: default;
+            margin: 0;
+            padding: 0;
+        }
+        
+        .antialiased {
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .icon-base {
+            transition: all 0.3s ease;
+        }
+        
+        .icon-base:hover {
+            transform: scale(1.1);
+            will-change: transform, filter;
+        }
+
+        /* Unique Glows */
+        .glow-yt:hover {
+            filter: drop-shadow(0 0 12px rgba(255, 0, 0, 0.7));
+            color: #fff;
+        }
+
+        .glow-x:hover {
+            /* "Kinda black" glow - creates a dark void effect */
+            filter: drop-shadow(0 0 15px rgba(0, 0, 0, 1)); 
+            color: #fff;
+        }
+
+        .glow-discord:hover {
+            filter: drop-shadow(0 0 12px rgba(88, 101, 242, 0.8)); /* Discord Blurple */
+            color: #fff;
+        }
+
+        .glow-steam:hover {
+            filter: drop-shadow(0 0 12px rgba(102, 192, 244, 0.8)); /* Steam Blue */
+            color: #fff;
+        }
+
+        /* Dynamic Lighting Layer */
+        #ambient-light {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: -10;
+            /* Default variables if JS fails */
+            --fish-x: 50%;
+            --fish-y: 50%;
+            --fish-x2: -100%;
+            
+            background: 
+                radial-gradient(
+                    circle 600px at var(--fish-x) var(--fish-y), 
+                    rgba(4, 55, 60, 0.4) 0%, 
+                    rgba(1, 20, 30, 0.0) 70%
+                ),
+                radial-gradient(
+                    circle 600px at var(--fish-x2) var(--fish-y), 
+                    rgba(4, 55, 60, 0.4) 0%, 
+                    rgba(1, 20, 30, 0.0) 70%
+                ),
+                rgba(1, 10, 15, 0.92); /* Base darkness */
+            /* Avoid transition on background for performance in loop, calculated directly */
+            mix-blend-mode: hard-light;
+            will-change: background; 
+        }
+
+        /* Lure Glow */
+        .lure-bulb {
+            filter: drop-shadow(0 0 20px rgba(200, 255, 255, 1)) drop-shadow(0 0 40px rgba(64, 224, 208, 0.8));
+        }
+
+        /* Fish Container - Reset positions for cleaner math */
+        .fish-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 160px; 
+            height: 100px; 
+            pointer-events: none;
+            z-index: 0;
+            will-change: transform;
+        }
+    </style>
+</head>
+<body class="text-white h-screen w-screen relative flex flex-col items-center justify-center antialiased">
+
+    <!-- 1. Deep Ocean Background Base -->
+    <div class="fixed inset-0 -z-50 bg-gradient-to-b from-[#0f2e35] via-[#02181f] to-[#000508]"></div>
+    
+    <!-- 2. Dynamic Lighting Overlay (The Darkness) -->
+    <div id="ambient-light"></div>
+
+    <!-- 3. Marine Snow Canvas -->
+    <canvas id="marine-snow-canvas" class="fixed inset-0 pointer-events-none -z-15 opacity-40"></canvas>
+
+    <!-- 4. Cursor Trail -->
+    <canvas id="trail-canvas" class="fixed inset-0 pointer-events-none z-[100]"></canvas>
+
+    <!-- 5. Achievement Notification -->
+    <div id="achievement-popup" class="fixed z-50 flex items-center gap-3 pr-6 pl-2 py-2 bg-[#0e2029] border border-[#2c5461] rounded-sm shadow-2xl opacity-0 pointer-events-none" style="top: 140px; left: 50%; transform: translate(-50%, -50px); will-change: transform, opacity;">
+        <div class="w-12 h-12 bg-[#000000] relative overflow-hidden flex items-center justify-center shrink-0">
+            <div class="absolute inset-0 bg-gradient-to-br from-[#1f3a47] to-[#0e1a24] opacity-50"></div>
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-[#4dd0e1] relative z-10 drop-shadow-md"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        </div>
+        <div class="flex flex-col justify-center min-w-[180px]">
+            <div class="text-[10px] font-bold tracking-wider text-[#4dd0e1] uppercase mb-0.5">Achievement Unlocked</div>
+            <div class="text-sm text-[#e0e0e0] font-medium tracking-wide">Discord is @silkfish</div>
+        </div>
+    </div>
+
+    <!-- 6. Audio Toggle Button -->
+    <button id="audio-btn" class="fixed bottom-8 right-8 z-50 p-3 rounded-full bg-white/5 hover:bg-white/10 border border-white/5 hover:border-white/20 text-slate-400 hover:text-white transition-all duration-300 group" aria-label="Toggle Sound">
+        <!-- Muted Icon (Default) -->
+        <svg id="icon-muted" class="w-5 h-5 block group-[.playing]:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+        <!-- Playing Icon -->
+        <svg id="icon-playing" class="w-5 h-5 hidden group-[.playing]:block" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+    </button>
+
+    <!-- 7. Main Content -->
+    <main class="relative z-10 flex flex-col items-center w-full max-w-lg px-4 opacity-0 transition-opacity duration-1000" id="main-content">
+        
+        <!-- Avatar -->
+        <div id="avatar-container" class="relative group mb-8">
+            <div class="w-40 h-40 rounded-full ring-4 ring-[#26a69a]/20 shadow-[0_0_50px_rgba(38,166,154,0.2)] bg-black/40 backdrop-blur-sm relative z-20 overflow-hidden">
+                <img src="https://pm1.aminoapps.com/7686/b85703aff34c60c349ab4f8014674cc623f3c9ecr1-2048-2048v2_00.jpg" alt="Fish Avatar" class="w-full h-full object-cover scale-110">
+            </div>
+            <div class="absolute inset-0 rounded-full bg-[#26a69a]/10 blur-xl -z-10 group-hover:bg-[#26a69a]/20 transition-all duration-500"></div>
+        </div>
+
+        <!-- Info -->
+        <h1 class="text-5xl font-bold text-white tracking-tight mb-3 drop-shadow-xl font-[Inter]">Fish</h1>
+        <p class="text-[#80cbc4] font-medium mb-8 tracking-widest text-lg uppercase opacity-80">@silkfish</p>
+        <p class="text-center text-slate-400 text-lg max-w-xs leading-relaxed mb-12 font-light">
+            Lurking in the deep digital abyss.
+        </p>
+
+        <!-- Icons -->
+        <div id="icons-container" class="flex justify-center gap-8 py-4 flex-wrap scale-125">
+            <!-- YouTube: Red Glow -->
+            <a href="https://www.youtube.com" target="_blank" class="icon-base glow-yt relative overflow-hidden text-slate-400 p-3 bg-white/5 rounded-full border border-white/5 hover:bg-white/10 hover:border-white/20">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" class="relative z-10"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+            </a>
+            <!-- X: Black Glow -->
+            <a href="https://x.com" target="_blank" class="icon-base glow-x relative overflow-hidden text-slate-400 p-3 bg-white/5 rounded-full border border-white/5 hover:bg-white/10 hover:border-white/20">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" class="relative z-10"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+            </a>
+            <!-- Discord: Blue Glow -->
+            <a href="#" id="discord-btn" class="icon-base glow-discord relative overflow-hidden text-slate-400 p-3 bg-white/5 rounded-full border border-white/5 hover:bg-white/10 hover:border-white/20">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" class="relative z-10"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.086 2.157 2.419 0 1.334-.956 2.42-2.157 2.42zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.086 2.157 2.419 0 1.334-.946 2.42-2.157 2.42z"/></svg>
+            </a>
+            <!-- Steam: Steam Blue Glow -->
+            <a href="https://steamcommunity.com/profiles/76561199553181537/" target="_blank" class="icon-base glow-steam relative overflow-hidden text-slate-400 p-3 bg-white/5 rounded-full border border-white/5 hover:bg-white/10 hover:border-white/20">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" class="relative z-10"><path fill-rule="evenodd" clip-rule="evenodd" d="M3.5 6C2.119 6 1 7.119 1 8.5V15.5C1 16.881 2.119 18 3.5 18H20.5C21.881 18 23 16.881 23 15.5V8.5C23 7.119 21.881 6 20.5 6H3.5ZM7 8.5C7 8.224 7.224 8 7.5 8H16.5C16.776 8 17 8.224 17 8.5V15.5C17 15.776 16.776 16 16.5 16H7.5C7.224 16 7 15.776 7 15.5V8.5ZM4.5 10.5C4.5 11.052 4.052 11.5 3.5 11.5C2.948 11.5 2.5 11.052 2.5 10.5C2.5 9.948 2.948 9.5 3.5 9.5C4.052 9.5 4.5 9.948 4.5 10.5ZM21.5 10.5C21.5 11.052 21.052 11.5 20.5 11.5C19.948 11.5 19.5 11.052 19.5 10.5C19.5 9.948 19.948 9.5 20.5 9.5C21.052 9.5 21.5 9.948 21.5 10.5Z" /></svg>
+            </a>
+        </div>
+    </main>
+
+    <!-- 8. Footer -->
+    <div class="fixed bottom-8 text-center text-xs text-slate-500/30 pointer-events-none z-10">
+        <p>© 2025 Fish. All rights reserved.</p>
+    </div>
+
+    <!-- 9. Redesigned Angler Fish Template -->
+    <!-- Using class instead of ID for CSS logic, but ID here for selection -->
+    <div id="fish-container" class="fish-container">
+        <svg viewBox="0 0 200 120" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full overflow-visible">
+            <defs>
+                <radialGradient id="lureLight" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+                    <stop offset="40%" stop-color="#40e0d0" stop-opacity="0.8"/>
+                    <stop offset="100%" stop-color="#40e0d0" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="skinGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#102027" />
+                    <stop offset="100%" stop-color="#051014" />
+                </linearGradient>
+            </defs>
+            
+            <!-- Angler Body -->
+            <g class="fish-body-group">
+                <!-- Tail Fin -->
+                <path d="M20 60 C 5 40, 5 80, 20 60" fill="#0a151a" class="fish-tail" />
+                <!-- Main Body -->
+                <path d="M40 60 Q 60 20 120 30 Q 160 40 170 60 Q 160 90 120 90 Q 60 100 40 60" fill="url(#skinGradient)" stroke="#1c3a45" stroke-width="1"/>
+                <!-- Jaw/Teeth -->
+                <path d="M150 75 L 160 65 L 165 75 L 155 80 Z" fill="#e0e0e0"/>
+                <path d="M145 78 L 150 70 L 155 78 Z" fill="#e0e0e0"/>
+                <!-- Eye -->
+                <circle cx="140" cy="50" r="3" fill="#000" stroke="#40e0d0" stroke-width="1" opacity="0.6"/>
+                <!-- Angler Lure Stem -->
+                <path d="M130 32 Q 150 10 180 20" stroke="#2c5461" stroke-width="2" fill="none" class="lure-stem"/>
+                <!-- Glowing Lure Bulb (Esca) -->
+                <g class="lure-glow">
+                    <circle cx="180" cy="20" r="6" fill="#fff" class="lure-bulb" />
+                    <circle cx="180" cy="20" r="12" fill="url(#lureLight)" opacity="0.6" />
+                </g>
+                <!-- Side Fin -->
+                <path d="M90 65 Q 110 55 100 75" fill="#0a151a" stroke="#1c3a45" stroke-width="1" class="fish-fin"/>
+            </g>
+        </svg>
+    </div>
+
+    <script>
+const _0x51e5b5=_0x537e;(function(_0x4cf310,_0x3c7e45){const _0x1be6c1=_0x537e,_0x33401e=_0x4cf310();while(!![]){try{const _0x42508b=parseInt(_0x1be6c1(0x1d4))/0x1*(-parseInt(_0x1be6c1(0x1c4))/0x2)+parseInt(_0x1be6c1(0x1b1))/0x3*(parseInt(_0x1be6c1(0x1a6))/0x4)+parseInt(_0x1be6c1(0x1d8))/0x5+parseInt(_0x1be6c1(0x1f2))/0x6+parseInt(_0x1be6c1(0x1b5))/0x7+parseInt(_0x1be6c1(0x1c0))/0x8*(-parseInt(_0x1be6c1(0x1b7))/0x9)+parseInt(_0x1be6c1(0x1e7))/0xa*(-parseInt(_0x1be6c1(0x19a))/0xb);if(_0x42508b===_0x3c7e45)break;else _0x33401e['push'](_0x33401e['shift']());}catch(_0x36ac19){_0x33401e['push'](_0x33401e['shift']());}}}(_0x5bc6,0x5de44),document[_0x51e5b5(0x17b)](_0x51e5b5(0x1cd),()=>{setTimeout(()=>{const _0x1810fd=_0x537e;document['getElementById'](_0x1810fd(0x1ad))[_0x1810fd(0x19e)][_0x1810fd(0x185)](_0x1810fd(0x187)),document[_0x1810fd(0x1ef)](_0x1810fd(0x1ad))[_0x1810fd(0x19e)][_0x1810fd(0x1ab)]('opacity-100');},0x64),initDiscordInteraction(),initRipples(),initAnglerFish(),initCursorTrail(),initMarineSnow(),initAmbientAudio();}));function initRipples(){const _0x199443=document['querySelectorAll']('.icon-base');_0x199443['forEach'](_0x24fa94=>{_0x24fa94['addEventListener']('click',function(_0x8a195a){const _0x3139da=_0x537e,_0x518509=this[_0x3139da(0x1b6)](),_0x417d8=_0x8a195a[_0x3139da(0x1c9)]-_0x518509[_0x3139da(0x184)],_0x4080ea=_0x8a195a[_0x3139da(0x19c)]-_0x518509[_0x3139da(0x181)],_0xc80a03=document[_0x3139da(0x196)](_0x3139da(0x18f));_0xc80a03[_0x3139da(0x1ac)][_0x3139da(0x1e8)]='absolute',_0xc80a03[_0x3139da(0x1ac)][_0x3139da(0x184)]=_0x417d8+'px',_0xc80a03['style'][_0x3139da(0x181)]=_0x4080ea+'px',_0xc80a03[_0x3139da(0x1ac)]['transform']=_0x3139da(0x1dc),_0xc80a03[_0x3139da(0x1ac)]['width']=_0x3139da(0x1a0),_0xc80a03[_0x3139da(0x1ac)][_0x3139da(0x183)]=_0x3139da(0x1a0),_0xc80a03['style'][_0x3139da(0x1a9)]=_0x3139da(0x1bd),_0xc80a03['style'][_0x3139da(0x192)]=_0x3139da(0x190),_0xc80a03[_0x3139da(0x1ac)][_0x3139da(0x18a)]=_0x3139da(0x1b3),_0xc80a03[_0x3139da(0x1ac)]['zIndex']='5',this[_0x3139da(0x1e3)](_0xc80a03),gsap['to'](_0xc80a03,{'width':0x78,'height':0x78,'opacity':0x0,'duration':0.5,'ease':_0x3139da(0x1f3),'onComplete':()=>_0xc80a03[_0x3139da(0x185)]()});});});}function initAmbientAudio(){const _0xddfdfc=_0x51e5b5,_0x4029eb=document['getElementById'](_0xddfdfc(0x191));let _0x101543=null,_0x4b0469=null,_0x5758ac=![];const _0x19b17e=()=>{const _0x2887ab=_0xddfdfc;if(!_0x101543){const _0x3d3ab3=window[_0x2887ab(0x1ea)]||window[_0x2887ab(0x197)];_0x101543=new _0x3d3ab3();const _0x4e00e0=0x2*_0x101543['sampleRate'],_0xf8099=_0x101543[_0x2887ab(0x199)](0x1,_0x4e00e0,_0x101543[_0x2887ab(0x188)]),_0x5b6780=_0xf8099[_0x2887ab(0x1e0)](0x0);let _0x240af5=0x0;for(let _0x1ef513=0x0;_0x1ef513<_0x4e00e0;_0x1ef513++){const _0x27658d=Math[_0x2887ab(0x1c7)]()*0x2-0x1;_0x5b6780[_0x1ef513]=(_0x240af5+0.02*_0x27658d)/1.02,_0x240af5=_0x5b6780[_0x1ef513],_0x5b6780[_0x1ef513]*=3.5;}const _0x3a72cf=_0x101543[_0x2887ab(0x1ce)]();_0x3a72cf[_0x2887ab(0x194)]=_0xf8099,_0x3a72cf['loop']=!![];const _0x37f584=_0x101543[_0x2887ab(0x182)]();_0x37f584[_0x2887ab(0x1e9)]=_0x2887ab(0x1db),_0x37f584['frequency'][_0x2887ab(0x1a8)]=0x15e;const _0x145dab=_0x101543[_0x2887ab(0x1a2)]();_0x145dab[_0x2887ab(0x1e9)]=_0x2887ab(0x1be),_0x145dab[_0x2887ab(0x17a)][_0x2887ab(0x1a8)]=0.1;const _0x39db2f=_0x101543['createGain']();_0x39db2f[_0x2887ab(0x189)][_0x2887ab(0x1a8)]=0x96,_0x145dab['connect'](_0x39db2f),_0x39db2f['connect'](_0x37f584[_0x2887ab(0x17a)]),_0x145dab[_0x2887ab(0x1cb)](),_0x4b0469=_0x101543[_0x2887ab(0x1e1)](),_0x4b0469[_0x2887ab(0x189)]['value']=0x0,_0x3a72cf[_0x2887ab(0x1de)](_0x37f584),_0x37f584[_0x2887ab(0x1de)](_0x4b0469),_0x4b0469['connect'](_0x101543['destination']),_0x3a72cf[_0x2887ab(0x1cb)](0x0);}_0x101543[_0x2887ab(0x17c)]==='suspended'&&_0x101543[_0x2887ab(0x1e6)]();};_0x4029eb[_0xddfdfc(0x17b)]('click',()=>{const _0x5878d2=_0xddfdfc;!_0x5758ac?(_0x19b17e(),_0x4b0469['gain']['cancelScheduledValues'](_0x101543[_0x5878d2(0x18c)]),_0x4b0469[_0x5878d2(0x189)][_0x5878d2(0x1f0)](0.8,_0x101543[_0x5878d2(0x18c)]+0x2),_0x4029eb['classList'][_0x5878d2(0x1ab)](_0x5878d2(0x1ba)),_0x5758ac=!![]):(_0x4b0469&&(_0x4b0469[_0x5878d2(0x189)][_0x5878d2(0x1d7)](_0x101543[_0x5878d2(0x18c)]),_0x4b0469[_0x5878d2(0x189)][_0x5878d2(0x1f0)](0x0,_0x101543[_0x5878d2(0x18c)]+0.5)),_0x4029eb['classList'][_0x5878d2(0x185)](_0x5878d2(0x1ba)),_0x5758ac=![]);});}function initDiscordInteraction(){const _0xcdda4b=_0x51e5b5,_0xb0312=document[_0xcdda4b(0x1ef)](_0xcdda4b(0x1da)),_0xc62a41=document[_0xcdda4b(0x1ef)](_0xcdda4b(0x1e2));let _0x2e7542;_0xb0312['addEventListener'](_0xcdda4b(0x1d0),_0x4a31d5=>{const _0x47120c=_0xcdda4b;_0x4a31d5[_0x47120c(0x1b0)](),navigator[_0x47120c(0x17d)][_0x47120c(0x1ec)]('silkfish')['catch'](console[_0x47120c(0x19f)]);if(_0x2e7542)clearTimeout(_0x2e7542);gsap[_0x47120c(0x1ee)](_0xc62a41),gsap[_0x47120c(0x1b8)](_0xc62a41,{'y':-0x3c,'opacity':0x0,'pointerEvents':_0x47120c(0x1b3)});const _0x1d3958=gsap[_0x47120c(0x1ed)]();_0x1d3958['to'](_0xc62a41,{'y':0x0,'opacity':0x1,'duration':0.5,'ease':_0x47120c(0x1dd)})['to'](_0xc62a41,{'y':-0x3c,'opacity':0x0,'duration':0.5,'ease':'power3.in','delay':0x3});});}function _0x5bc6(){const _0x17f237=['maxLife','50%','sine','setProperty','600UUzbZN','fillStyle','resize','translate3d(','106hgPEia','life','arc','random','splice','clientX','px,\x200)','start','px,\x20','DOMContentLoaded','createBufferSource','.fish-fin','click','length','forEach','.fish-tail','2579ZVFSnV','now','clearRect','cancelScheduledValues','336495jKjmUJ','--fish-x2','discord-btn','lowpass','translate(-50%,\x20-50%)\x20scale(0)','power3.out','connect','fish-clone','getChannelData','createGain','achievement-popup','appendChild','cloneNode','body','resume','10frSBsS','position','type','AudioContext','sine.inOut','writeText','timeline','killTweensOf','getElementById','linearRampToValueAtTime','sin','3160260nNEDxW','power2.out','globalAlpha','frequency','addEventListener','state','clipboard','speedY','M20\x2060\x20C\x205\x2030,\x205\x2090,\x2020\x2060','--fish-x','top','createBiquadFilter','height','left','remove','fish-container','opacity-0','sampleRate','gain','pointerEvents','rgba(100,\x20255,\x20218,\x20','currentTime','active','beginPath','span','rgba(255,\x20255,\x20255,\x200.3)','audio-btn','backgroundColor','sqrt','buffer','#b2dfdb','createElement','webkitAudioContext','push','createBuffer','5114593LxTAtq','mousemove','clientY','size','classList','error','0px','querySelector','createOscillator','transform','pop','ticker','356012BNlsij','getContext','value','borderRadius','opacity','add','style','main-content','removeAttribute','fill','preventDefault','3qaFRCj','width','none','--fish-y','4477676ZIDQBP','getBoundingClientRect','40374ONsdtx','set','innerHeight','playing','innerWidth'];_0x5bc6=function(){return _0x17f237;};return _0x5bc6();}function initAnglerFish(){const _0x2da1fc=_0x51e5b5,_0xd83a3a=document[_0x2da1fc(0x1ef)](_0x2da1fc(0x186)),_0x3df1e4=document[_0x2da1fc(0x1ef)]('ambient-light'),_0x49fac8=document[_0x2da1fc(0x1ef)]('icons-container'),_0x237be3=_0xd83a3a[_0x2da1fc(0x1e4)](!![]);_0x237be3[_0x2da1fc(0x1ae)]('id'),_0x237be3[_0x2da1fc(0x19e)][_0x2da1fc(0x1ab)](_0x2da1fc(0x1df)),document[_0x2da1fc(0x1e5)][_0x2da1fc(0x1e3)](_0x237be3);const _0x21023=_0xe0a3ae=>{const _0x16cb16=_0x2da1fc,_0x23c374=_0xe0a3ae['querySelector'](_0x16cb16(0x1d3)),_0x5a7a3a=_0xe0a3ae[_0x16cb16(0x1a1)](_0x16cb16(0x1cf));gsap['to'](_0x23c374,{'attr':{'d':_0x16cb16(0x17f)},'duration':1.5,'repeat':-0x1,'yoyo':!![],'ease':_0x16cb16(0x1eb)}),gsap['to'](_0x5a7a3a,{'rotation':0xf,'transformOrigin':'0%\x200%','duration':0x2,'repeat':-0x1,'yoyo':!![],'ease':_0x16cb16(0x1eb)});};_0x21023(_0xd83a3a),_0x21023(_0x237be3);let _0x551649=-0xc8,_0x3d0f4b=window['innerHeight']/0x4,_0x32a6c0=0.15,_0x2a68a6=0x0;const _0x2dbbfe=0.15;let _0x203fa0=0x0,_0x1de57a=window[_0x2da1fc(0x1b9)];const _0x20d6f9=()=>{const _0x49d414=_0x2da1fc;if(_0x49fac8){const _0x14e9d3=_0x49fac8[_0x49d414(0x1b6)]();_0x203fa0=0x32,_0x1de57a=_0x14e9d3[_0x49d414(0x181)]-0x50;}else _0x203fa0=0x32,_0x1de57a=window[_0x49d414(0x1b9)]*0.6;if(_0x1de57a<_0x203fa0)_0x1de57a=_0x203fa0+0x14;if(_0x3d0f4b>_0x1de57a||_0x3d0f4b<_0x203fa0)_0x3d0f4b=(_0x203fa0+_0x1de57a)/0x2;};window[_0x2da1fc(0x17b)](_0x2da1fc(0x1c2),_0x20d6f9),setTimeout(_0x20d6f9,0x64);let _0x356974=0x0,_0x3b9c46=0x0;window[_0x2da1fc(0x17b)](_0x2da1fc(0x19b),_0x533f08=>{const _0x2c2048=_0x2da1fc;_0x356974=_0x533f08['clientX'],_0x3b9c46=_0x533f08[_0x2c2048(0x19c)];});const _0x49e1e3=(_0x5450a2,_0x315776,_0x104662)=>_0x5450a2+(_0x315776-_0x5450a2)*_0x104662,_0x30dd6a=0xa0,_0x10bff0=0x64,_0x114da5=_0x30dd6a/0x2,_0x5706c0=_0x10bff0/0x2,_0x1bdee1=0x90,_0x404ebe=0x14;gsap[_0x2da1fc(0x1a5)][_0x2da1fc(0x1ab)](()=>{const _0x2c1582=_0x2da1fc,_0x32adf5=window[_0x2c1582(0x1bb)];let _0x5dca3f=_0x551649%_0x32adf5;if(_0x5dca3f<0x0)_0x5dca3f+=_0x32adf5;const _0x1d29e6=_0x5dca3f-0xa0,_0x2721ab=_0x1d29e6+_0x114da5,_0x2a29a7=_0x3d0f4b+_0x5706c0,_0xe4dac2=_0x356974-_0x2721ab,_0x423d14=_0x3b9c46-_0x2a29a7,_0x1691e3=_0xe4dac2*_0xe4dac2+_0x423d14*_0x423d14;let _0x51931b=_0x2dbbfe,_0x201d74=0x0;if(_0x1691e3<0x15f90){const _0x1ada0c=Math[_0x2c1582(0x193)](_0x1691e3),_0x10f46f=(0x12c-_0x1ada0c)/0x12c;_0x51931b+=_0x10f46f*0x1,_0x201d74=(_0x423d14>0x0?-0x1:0x1)*_0x10f46f*0.5;}_0x32a6c0=_0x49e1e3(_0x32a6c0,_0x51931b,0.03),_0x2a68a6=_0x49e1e3(_0x2a68a6,_0x201d74,0.03),_0x551649+=_0x32a6c0,_0x3d0f4b+=_0x2a68a6,_0x3d0f4b+=Math[_0x2c1582(0x1f1)](Date[_0x2c1582(0x1d5)]()/0x7d0)*0.1;if(_0x3d0f4b<_0x203fa0)_0x3d0f4b=_0x203fa0;if(_0x3d0f4b>_0x1de57a)_0x3d0f4b=_0x1de57a;_0xd83a3a[_0x2c1582(0x1ac)]['transform']='translate3d('+_0x1d29e6+_0x2c1582(0x1cc)+_0x3d0f4b+_0x2c1582(0x1ca),_0x237be3[_0x2c1582(0x1ac)][_0x2c1582(0x1a3)]=_0x2c1582(0x1c3)+(_0x1d29e6-_0x32adf5)+_0x2c1582(0x1cc)+_0x3d0f4b+_0x2c1582(0x1ca);const _0x4c9f21=_0x1d29e6+_0x1bdee1,_0x736e79=_0x3d0f4b+_0x404ebe,_0x2e9300=_0x1d29e6-_0x32adf5+_0x1bdee1;_0x3df1e4['style']['setProperty'](_0x2c1582(0x180),_0x4c9f21+'px'),_0x3df1e4[_0x2c1582(0x1ac)][_0x2c1582(0x1bf)](_0x2c1582(0x1b4),_0x736e79+'px'),_0x3df1e4[_0x2c1582(0x1ac)]['setProperty'](_0x2c1582(0x1d9),_0x2e9300+'px');});}function _0x537e(_0x49c352,_0x1d75ac){const _0x5bc6c2=_0x5bc6();return _0x537e=function(_0x537ec1,_0x504b8d){_0x537ec1=_0x537ec1-0x17a;let _0x532351=_0x5bc6c2[_0x537ec1];return _0x532351;},_0x537e(_0x49c352,_0x1d75ac);}function initMarineSnow(){const _0x20f7f5=_0x51e5b5,_0x5bb2a1=document['getElementById']('marine-snow-canvas'),_0x5837b6=_0x5bb2a1[_0x20f7f5(0x1a7)]('2d',{'alpha':!![]});let _0xab846f=window[_0x20f7f5(0x1bb)],_0x55e5e2=window[_0x20f7f5(0x1b9)];const _0x47cca8=[],_0xe63d2e=0x50,_0x17b854=Math['PI']*0x2,_0x262f8a=()=>{const _0x144a6c=_0x20f7f5,_0x2a74bb=_0xab846f;_0xab846f=_0x5bb2a1['width']=window[_0x144a6c(0x1bb)],_0x55e5e2=_0x5bb2a1[_0x144a6c(0x183)]=window[_0x144a6c(0x1b9)],_0x2a74bb&&_0x2a74bb!==_0xab846f&&_0x47cca8[_0x144a6c(0x1d1)]>0x0&&_0x47cca8[_0x144a6c(0x1d2)](_0x42d942=>{_0x42d942['x']=_0x42d942['x']/_0x2a74bb*_0xab846f;});};window['addEventListener'](_0x20f7f5(0x1c2),_0x262f8a),_0x262f8a();for(let _0x3cb6e7=0x0;_0x3cb6e7<_0xe63d2e;_0x3cb6e7++){_0x47cca8[_0x20f7f5(0x198)]({'x':Math[_0x20f7f5(0x1c7)]()*_0xab846f,'y':Math['random']()*_0x55e5e2,'r':Math[_0x20f7f5(0x1c7)]()*0x2+0.5,'speedY':Math['random']()*0.3+0.1,'opacity':Math['random']()*0.3+0.05});}const _0x153ef2=()=>{const _0x54e9d0=_0x20f7f5;_0x5837b6['clearRect'](0x0,0x0,_0xab846f,_0x55e5e2),_0x5837b6['fillStyle']=_0x54e9d0(0x195);for(let _0x3c3950=0x0;_0x3c3950<_0xe63d2e;_0x3c3950++){const _0x31d457=_0x47cca8[_0x3c3950];_0x31d457['y']+=_0x31d457[_0x54e9d0(0x17e)],_0x31d457['y']>_0x55e5e2&&(_0x31d457['y']=-0x5,_0x31d457['x']=Math['random']()*_0xab846f),_0x5837b6[_0x54e9d0(0x1f4)]=_0x31d457[_0x54e9d0(0x1aa)],_0x5837b6[_0x54e9d0(0x18e)](),_0x5837b6[_0x54e9d0(0x1c6)](_0x31d457['x'],_0x31d457['y'],_0x31d457['r'],0x0,_0x17b854),_0x5837b6[_0x54e9d0(0x1af)]();}requestAnimationFrame(_0x153ef2);};_0x153ef2();}function initCursorTrail(){const _0x38fe16=_0x51e5b5,_0x31e5a2=document[_0x38fe16(0x1ef)]('trail-canvas'),_0x2e78b8=_0x31e5a2[_0x38fe16(0x1a7)]('2d',{'alpha':!![]});let _0x2c3f2b=window['innerWidth'],_0x226bed=window[_0x38fe16(0x1b9)];const _0x541c26=()=>{const _0x8d35c5=_0x38fe16;_0x2c3f2b=window[_0x8d35c5(0x1bb)],_0x226bed=window[_0x8d35c5(0x1b9)],_0x31e5a2[_0x8d35c5(0x1b2)]=_0x2c3f2b,_0x31e5a2['height']=_0x226bed;};window[_0x38fe16(0x17b)](_0x38fe16(0x1c2),_0x541c26),_0x541c26();const _0x12dfb8=[],_0x349bf0=[],_0x266e9e=0x64,_0x9bd21a=(_0xa27ff2,_0x24389d)=>{const _0x59fa67=_0x38fe16;let _0x2c261d;_0x349bf0[_0x59fa67(0x1d1)]>0x0?_0x2c261d=_0x349bf0[_0x59fa67(0x1a4)]():_0x2c261d={};const _0xbe50a5=Math[_0x59fa67(0x1c7)]()*Math['PI']*0x2,_0x1da0ca=Math[_0x59fa67(0x1c7)]()*1.5+0.5;return _0x2c261d['x']=_0xa27ff2,_0x2c261d['y']=_0x24389d,_0x2c261d['vx']=Math['cos'](_0xbe50a5)*_0x1da0ca,_0x2c261d['vy']=Math[_0x59fa67(0x1f1)](_0xbe50a5)*_0x1da0ca,_0x2c261d[_0x59fa67(0x1c5)]=0x0,_0x2c261d[_0x59fa67(0x1bc)]=0x32,_0x2c261d[_0x59fa67(0x19d)]=Math[_0x59fa67(0x1c7)]()*0x2+0x1,_0x2c261d[_0x59fa67(0x18d)]=!![],_0x2c261d;};window[_0x38fe16(0x17b)](_0x38fe16(0x19b),_0x3b89a1=>{const _0x16bd0e=_0x38fe16;_0x12dfb8[_0x16bd0e(0x1d1)]<_0x266e9e&&(_0x12dfb8['push'](_0x9bd21a(_0x3b89a1[_0x16bd0e(0x1c9)],_0x3b89a1[_0x16bd0e(0x19c)])),_0x12dfb8['push'](_0x9bd21a(_0x3b89a1['clientX'],_0x3b89a1[_0x16bd0e(0x19c)])));});const _0xa9e4e5=()=>{const _0x3fd4f4=_0x38fe16;_0x2e78b8[_0x3fd4f4(0x1d6)](0x0,0x0,_0x2c3f2b,_0x226bed);for(let _0x1f5567=_0x12dfb8['length']-0x1;_0x1f5567>=0x0;_0x1f5567--){const _0x10b670=_0x12dfb8[_0x1f5567];_0x10b670[_0x3fd4f4(0x1c5)]++,_0x10b670['x']+=_0x10b670['vx'],_0x10b670['y']+=_0x10b670['vy'];if(_0x10b670['life']>=_0x10b670[_0x3fd4f4(0x1bc)]){_0x10b670[_0x3fd4f4(0x18d)]=![],_0x349bf0[_0x3fd4f4(0x198)](_0x10b670),_0x12dfb8[_0x3fd4f4(0x1c8)](_0x1f5567,0x1);continue;}const _0x44bddc=0x1-_0x10b670[_0x3fd4f4(0x1c5)]/_0x10b670['maxLife'];_0x2e78b8[_0x3fd4f4(0x18e)](),_0x2e78b8[_0x3fd4f4(0x1c6)](_0x10b670['x'],_0x10b670['y'],_0x10b670[_0x3fd4f4(0x19d)]*_0x44bddc,0x0,Math['PI']*0x2),_0x2e78b8[_0x3fd4f4(0x1c1)]=_0x3fd4f4(0x18b)+_0x44bddc*0.6+')',_0x2e78b8[_0x3fd4f4(0x1af)]();}requestAnimationFrame(_0xa9e4e5);};_0xa9e4e5();}
+    </script>
+</body>
+</html>
